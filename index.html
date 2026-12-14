@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GamePulse · 업데이트 전후 결제 전환율 대시보드 (합성 데이터)</title>
+<meta name="description" content="가상 모바일 게임의 합성 데이터로 업데이트 전후 결제 전환율 변화를 나눠 본 대화형 대시보드">
+<style>
+:root { --color-fg: #1d1b2e; --color-fg-muted: #6f6d85; --color-bg: #ffffff; --color-border-line: #ececf3; --color-ok: #16a36a; --color-bad: #e5484d;
+  --cds-chart-grid: #e6e6ef; --cds-chart-reference: #b9b7cc; --cds-surface-popover: #ffffff; --cds-border: #e3e3ec; --cds-shadow-popover: 0 8px 20px rgba(0,0,0,.08);
+  --font-anthropic-sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", sans-serif; color-scheme: light; }
+html, body { margin: 0; background: #f4f4f8; }
+</style>
+<script src="vendor/d3.min.js"></script>
+<script src="js/runtime.js"></script>
+</head>
+<body>
+<style>
+@font-face { font-family: 'Pretendard GP'; src: url('fonts/PretendardVariable.woff2') format('woff2'); font-weight: 45 920; font-style: normal; font-display: swap; }
+.ga { --ga-pur: #5B4CDB; --ga-pur-l: #C9C3F5; --ga-org: #F08C2E; --ga-bg: color-mix(in srgb, var(--color-fg) 4%, var(--color-bg)); --ga-card: var(--color-bg); --ga-r: 18px; --ga-sh: 0 10px 30px -12px rgba(40, 36, 90, .18), 0 2px 6px rgba(40, 36, 90, .04);
+  display: grid; grid-template-columns: 76px minmax(0, 1fr); min-height: 100vh; background: var(--ga-bg); color: var(--color-fg); font-family: 'Pretendard GP', var(--font-anthropic-sans); letter-spacing: -0.01em; word-break: keep-all; }
+.ga * { box-sizing: border-box; }
+.ga [data-page] { scroll-margin-top: 80px; }
+.ga svg text { font-family: 'Pretendard GP', var(--font-anthropic-sans); }
+.ga-q { font-size: 15px; font-weight: 600; margin-top: 10px; }
+.ga-pagehead { margin: 4px 0 14px; }
+.ga-pagehead .sec { font-size: 12px; font-weight: 600; color: var(--ga-pur); letter-spacing: .02em; }
+.ga-pagehead h2 { margin: 4px 0 0; font-size: 21px; font-weight: 700; letter-spacing: -.02em; line-height: 1.35; }
+.ga-def { display: grid; grid-template-columns: 120px 1fr; gap: 12px 18px; margin-top: 14px; font-size: 13.5px; line-height: 1.65; }
+.ga-def .k { color: var(--color-fg-muted); font-weight: 600; }
+.ga-def .v p { margin: 0; }
+@media (max-width: 640px) { .ga-def { grid-template-columns: 1fr; gap: 4px; } .ga-def .k { margin-top: 10px; } }
+.ga-side { position: sticky; top: 0; align-self: start; height: 100vh; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 22px 0; background: var(--ga-card); box-shadow: 1px 0 0 var(--color-border-line); }
+.ga-logo { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 14px; background: linear-gradient(135deg, var(--ga-pur), var(--ga-org)); margin-bottom: 18px; }
+.ga-nav { position: relative; width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--color-fg-muted); display: grid; place-items: center; cursor: pointer; }
+.ga-nav svg { width: 20px; height: 20px; }
+.ga-nav:hover { background: color-mix(in srgb, var(--ga-pur) 8%, transparent); color: var(--ga-pur); }
+.ga-nav.on { background: color-mix(in srgb, var(--ga-pur) 12%, transparent); color: var(--ga-pur); }
+.ga-nav.on::before { content: ""; position: absolute; left: -16px; top: 10px; bottom: 10px; width: 4px; border-radius: 0 4px 4px 0; background: var(--ga-pur); }
+.ga-nav .ga-navtip { position: absolute; left: 54px; top: 50%; transform: translateY(-50%); white-space: nowrap; background: var(--color-fg); color: var(--color-bg); font-size: 12px; padding: 4px 8px; border-radius: 6px; opacity: 0; pointer-events: none; z-index: 5; }
+.ga-nav:hover .ga-navtip, .ga-nav:focus-visible .ga-navtip { opacity: 1; }
+.ga-main { padding: 26px 30px 40px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+.ga-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.ga-top h1 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -.01em; }
+.ga-sub { color: var(--color-fg-muted); font-size: 13px; margin-top: 4px; }
+.ga-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; padding: 5px 11px; border-radius: 999px; background: color-mix(in srgb, var(--ga-org) 14%, transparent); color: color-mix(in srgb, var(--ga-org) 70%, var(--color-fg)); }
+.ga-pill.p { background: color-mix(in srgb, var(--ga-pur) 12%, transparent); color: color-mix(in srgb, var(--ga-pur) 75%, var(--color-fg)); }
+.ga-pill.g { background: color-mix(in srgb, var(--color-fg) 7%, transparent); color: var(--color-fg-muted); }
+.ga-card { background: var(--ga-card); border-radius: var(--ga-r); box-shadow: var(--ga-sh); padding: 22px; min-width: 0; }
+.ga-card h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.ga-card .ga-desc { color: var(--color-fg-muted); font-size: 12.5px; margin: 4px 0 0; line-height: 1.55; }
+.ga-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 22px; padding: 16px 22px; }
+.ga-f { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--color-fg-muted); }
+.ga-f .row { display: flex; align-items: center; gap: 6px; }
+.ga-f input[type=date] { font: inherit; font-size: 13px; color: var(--color-fg); background: var(--ga-bg); border: 1px solid transparent; border-radius: 10px; padding: 6px 8px; }
+.ga-f input[type=date]:focus { outline: 2px solid color-mix(in srgb, var(--ga-pur) 40%, transparent); }
+.ga-seg { display: inline-flex; background: var(--ga-bg); border-radius: 12px; padding: 3px; gap: 2px; }
+.ga-seg button { font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--color-fg-muted); padding: 6px 12px; border-radius: 9px; cursor: pointer; white-space: nowrap; }
+.ga-seg button.on { background: var(--ga-card); color: var(--color-fg); font-weight: 600; box-shadow: 0 1px 4px rgba(40, 36, 90, .12); }
+.ga-btn { white-space: nowrap; font: inherit; font-size: 12.5px; border: 0; border-radius: 10px; padding: 7px 12px; cursor: pointer; background: transparent; color: var(--ga-pur); }
+.ga-btn:hover { background: color-mix(in srgb, var(--ga-pur) 8%, transparent); }
+.ga-warn { font-size: 12.5px; border-radius: 12px; padding: 10px 14px; background: color-mix(in srgb, var(--ga-org) 12%, transparent); color: var(--color-fg); }
+.ga-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; }
+.ga-kpi { position: relative; overflow: hidden; }
+.ga-kpi::before { content: ""; position: absolute; left: 0; top: 22px; width: 5px; height: 26px; border-radius: 0 5px 5px 0; background: var(--acc, var(--ga-pur)); }
+.ga-kpi .lab { font-size: 12.5px; color: var(--color-fg-muted); }
+.ga-kpi .big { font-size: 30px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin: 8px 0 6px; }
+.ga-kpi .chg { font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--color-fg-muted); }
+.ga-up { color: var(--color-ok); font-weight: 600; }
+.ga-down { color: var(--color-bad); font-weight: 600; }
+.ga-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(260px, 1fr); gap: 16px; }
+.ga-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+@media (max-width: 860px) { .ga-grid { grid-template-columns: minmax(0, 1fr); } }
+.ga-chart { position: relative; min-height: 250px; margin-top: 14px; }
+.ga-chart.ring { min-height: 210px; display: grid; place-items: center; }
+.ga-chart svg { display: block; overflow: visible; }
+.ga-chart text { font-size: 12px; fill: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+.ga-chart text.v { fill: var(--color-fg); font-weight: 600; }
+.ga-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--color-fg-muted); margin-top: 12px; }
+.ga-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.ga-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.ga-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: 10px; padding: 8px 11px; font-size: 12px; line-height: 1.5; white-space: nowrap; z-index: 4; }
+.ga-list { list-style: none; margin: 10px 0 0; padding: 0; }
+.ga-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--color-border-line); font-size: 13px; }
+.ga-list li:first-child { border-top: 0; }
+.ga-list .k { display: inline-flex; align-items: center; gap: 8px; }
+.ga-list .k i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.ga-list .s { color: var(--color-fg-muted); font-size: 11.5px; }
+.ga-list b { font-variant-numeric: tabular-nums; }
+.ga-tw { overflow-x: auto; margin-top: 14px; }
+.ga table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 13px; }
+.ga th, .ga td { padding: 11px 12px; text-align: right; white-space: nowrap; }
+.ga th { font-size: 11.5px; font-weight: 500; color: var(--color-fg-muted); border-bottom: 1px solid var(--color-border-line); }
+.ga th:first-child, .ga td:first-child { text-align: left; }
+.ga tbody tr { cursor: pointer; }
+.ga .ga-rules tbody tr { cursor: default; }
+.ga .ga-rules tbody tr:hover td { background: none; }
+.ga .ga-rules td { vertical-align: top; line-height: 1.6; }
+.ga tbody tr:hover td { background: color-mix(in srgb, var(--ga-pur) 5%, transparent); }
+.ga tbody tr.sel td { background: color-mix(in srgb, var(--ga-pur) 9%, transparent); }
+.ga tbody tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--ga-pur); }
+.ga-formula { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; font-size: 13px; }
+.ga-formula .t { background: var(--ga-bg); border-radius: 10px; padding: 7px 11px; font-variant-numeric: tabular-nums; }
+.ga-formula .t b { font-weight: 600; }
+.ga-note { border-radius: 14px; padding: 16px 18px; background: var(--ga-bg); font-size: 13.5px; line-height: 1.7; }
+.ga-note p { margin: 8px 0 0; }
+.ga-quote { color: var(--ga-pur); font-weight: 600; }
+.ga-steps { list-style: none; margin: 14px 0 0; padding: 0; counter-reset: s; }
+.ga-steps li { position: relative; padding: 0 0 16px 40px; font-size: 13.5px; line-height: 1.65; counter-increment: s; }
+.ga-steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-size: 12px; font-weight: 600; color: var(--ga-pur); background: color-mix(in srgb, var(--ga-pur) 12%, transparent); }
+.ga-steps li:not(:last-child)::after { content: ""; position: absolute; left: 12.5px; top: 30px; bottom: 4px; width: 1px; background: var(--color-border-line); }
+.ga-check { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
+.ga-check .ic { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 20px; font-weight: 700; color: #fff; background: var(--color-ok); flex: none; }
+.ga-check .ic.off { background: var(--color-fg-muted); }
+.ga-check .big { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ga dl { display: grid; grid-template-columns: max-content 1fr; gap: 9px 18px; margin: 14px 0 0; font-size: 13px; }
+.ga dt { color: var(--color-fg-muted); }
+.ga dd { margin: 0; font-variant-numeric: tabular-nums; }
+.ga details summary { cursor: pointer; font-size: 13px; font-weight: 500; color: var(--ga-pur); margin-top: 14px; }
+.ga-foot { color: var(--color-fg-muted); font-size: 12px; line-height: 1.6; }
+@media (max-width: 640px) {
+  .ga { grid-template-columns: minmax(0, 1fr); }
+  .ga-side { position: sticky; z-index: 6; height: auto; flex-direction: row; justify-content: center; padding: 10px; gap: 6px; box-shadow: 0 1px 0 var(--color-border-line); }
+  .ga-logo { margin: 0 10px 0 0; width: 32px; height: 32px; }
+  .ga-nav.on::before { left: 10px; right: 10px; top: auto; bottom: -10px; width: auto; height: 3px; border-radius: 3px 3px 0 0; }
+  .ga-nav .ga-navtip { display: none; }
+  .ga-main { padding: 18px 14px 30px; }
+}
+@media print { .ga-side, .ga-filters .ga-btn { display: none; } .ga { grid-template-columns: 1fr; background: none; } .ga-card { box-shadow: none; border: 1px solid var(--color-border-line); } }
+</style>
+
+<div class="ga">
+  <aside class="ga-side" aria-label="화면 이동">
+    <div class="ga-logo" aria-hidden="true">GP</div>
+    <button class="ga-nav on" data-nav="overview" aria-label="전체 결과"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg><span class="ga-navtip">전체 결과 · 집단별 비교</span></button>
+    <button class="ga-nav" data-nav="decomp" aria-label="하락분 분석"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20h16"/><rect x="5" y="5" width="3" height="12" rx="1"/><rect x="10.5" y="5" width="3" height="4" rx="1"/><rect x="16" y="9" width="3" height="8" rx="1"/></svg><span class="ga-navtip">하락분 분석</span></button>
+    <button class="ga-nav" data-nav="ai" aria-label="AI 해석 검증"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.6L12 15l-1.8-4.4L5.5 9l4.7-1.4z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span class="ga-navtip">AI 해석 검증</span></button>
+    <button class="ga-nav" data-nav="next" aria-label="다음 검증"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/><path d="M11 8.5v5M8.5 11h5"/></svg><span class="ga-navtip">다음 검증</span></button>
+    <button class="ga-nav" data-nav="data" aria-label="비교 기준과 데이터"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><ellipse cx="12" cy="6" rx="7" ry="2.6"/><path d="M5 6v6c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6V6"/><path d="M5 12v6c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6v-6"/></svg><span class="ga-navtip">비교 기준 · 데이터</span></button>
+  </aside>
+
+  <main class="ga-main">
+    <header class="ga-top" id="top">
+      <div>
+        <h1>GamePulse</h1>
+        <div class="ga-sub">게임 업데이트 전후 결제 전환율 분석 · 가상 모바일 게임 ‘Project A’ · 가상 업데이트 2026-11-23 00:00 KST</div>
+        <div class="ga-q">전체 결제자는 늘었는데, 전환율은 왜 낮아졌을까?</div>
+      </div>
+      <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><span class="ga-pill">가상 게임의 합성 데이터</span><span class="ga-pill g">관찰된 차이 · 인과 아님</span></div>
+    </header>
+
+    <section class="ga-card ga-filters" id="filters" aria-label="필터">
+      <div class="ga-f">비교 기간
+        <div class="ga-seg" role="group" aria-label="비교 기간 프리셋">
+          <button data-preset="default" class="on">업데이트 전후 1주</button>
+          <button data-preset="pre">업데이트 전 두 주</button>
+        </div>
+      </div>
+      <div class="ga-f">전 기간
+        <div class="row"><input type="date" data-p="bs" min="2026-10-19" max="2026-11-29" aria-label="전 기간 시작"> ~ <input type="date" data-p="be" min="2026-10-19" max="2026-11-29" aria-label="전 기간 끝"></div>
+      </div>
+      <div class="ga-f">후 기간
+        <div class="row"><input type="date" data-p="as" min="2026-10-19" max="2026-11-29" aria-label="후 기간 시작"> ~ <input type="date" data-p="ae" min="2026-10-19" max="2026-11-29" aria-label="후 기간 끝"></div>
+      </div>
+      <div class="ga-f">집단
+        <div class="ga-seg" role="group" aria-label="집단">
+          <button data-group="total" class="on">전체</button><button data-group="new">신규 유저</button><button data-group="existing">기존 유저</button>
+        </div>
+      </div>
+      <button class="ga-btn" id="reset">기본값으로</button>
+    </section>
+    <div class="ga-warn" id="warn-custom" hidden>기본 비교 기간(11/16~22 vs 11/23~29)이 아니다. 지금 보이는 값은 브라우저가 원본 합성 CSV에서 다시 계산한 값이며, SQL 검산(19/19)은 기본 기간에만 해당한다.</div>
+    <div class="ga-warn" id="warn-range" hidden>시작일이 끝일보다 늦어서 적용하지 않았다.</div>
+    <div class="ga-warn" id="load-status">합성 데이터(약 2MB)를 불러오는 중이다.</div>
+
+    <section id="overview" data-page>
+      <div class="ga-pagehead"><div class="sec">전체 결과</div><h2 class="only-def">결제자는 늘었고, 전환율은 낮아졌다</h2><h2 class="only-custom" hidden>선택한 기간의 전체 결과</h2></div>
+      <div class="ga-kpis">
+        <div class="ga-card ga-kpi" id="kpi-rate" data-embeddable>
+          <div class="lab">결제 전환율 · <span data-draw="gname">—</span> · 후 기간</div>
+          <div class="big" data-draw="kRate">—</div>
+          <div class="chg" data-draw="kRateChg">—</div>
+        </div>
+        <div class="ga-card ga-kpi" id="kpi-payers" style="--acc: var(--ga-org)" data-embeddable>
+          <div class="lab">결제 성공 유저 · <span data-draw="gname">—</span> · 후 기간</div>
+          <div class="big" data-draw="kPayers">—</div>
+          <div class="chg" data-draw="kPayersChg">—</div>
+        </div>
+        <div class="ga-card ga-kpi" id="kpi-active" style="--acc: var(--ga-pur-l)" data-embeddable>
+          <div class="lab">활성 유저 · <span data-draw="gname">—</span> · 후 기간</div>
+          <div class="big" data-draw="kActive">—</div>
+          <div class="chg" data-draw="kActiveChg">—</div>
+        </div>
+        <div class="ga-card ga-kpi" id="kpi-share" style="--acc: var(--ga-org)" data-embeddable>
+          <div class="lab">활성 유저 중 신규 비중 · 후 기간</div>
+          <div class="big" data-draw="kShare">—</div>
+          <div class="chg" data-draw="kShareChg">—</div>
+        </div>
+      </div>
+
+      <div class="ga-grid" style="margin-top:16px">
+        <div class="ga-card" id="rates" data-embeddable>
+          <h2 class="only-def">신규 유저 전환율은 올랐고, 기존 유저 전환율은 낮아졌다</h2><h2 class="only-custom" hidden>집단별 결제 전환율</h2>
+          <p class="ga-desc">막대에 마우스를 올리면 결제자·활성 유저 수가 보이고, 누르면 그 집단을 선택한다.</p>
+          <div class="ga-legend"><span><i style="background:var(--ga-pur-l)"></i>전 기간 <span data-draw="lblBefore">—</span></span><span><i style="background:var(--ga-pur)"></i>후 기간 <span data-draw="lblAfter">—</span></span></div>
+          <div class="ga-chart" data-draw="ratesChart" data-source="periods"></div>
+        </div>
+        <div class="ga-card" id="mix" data-embeddable>
+          <h2>활성 유저 구성</h2>
+          <p class="ga-desc">바깥 고리 후 기간, 안쪽 고리 전 기간. 색칠된 부분이 신규 비중이다.</p>
+          <div class="ga-chart ring" data-draw="ringChart" data-source="periods"></div>
+          <ul class="ga-list" data-draw="mixList" data-source="periods"></ul>
+        </div>
+      </div>
+
+      <div class="ga-card" id="table" style="margin-top:16px" data-embeddable>
+        <h2>집단별 비교</h2>
+        <p class="ga-desc">행을 누르면 위 카드가 그 집단 기준으로 바뀐다. 결제자 수 / 활성 유저 수로 전환율을 계산했다.</p>
+        <div class="ga-tw">
+          <table data-source="periods" data-row-key="group">
+            <thead><tr><th>집단</th><th data-field="before_payers">전 결제자</th><th data-field="before_active_users">전 활성</th><th data-field="before_conversion_rate">전 전환율</th><th data-field="after_payers">후 결제자</th><th data-field="after_active_users">후 활성</th><th data-field="after_conversion_rate">후 전환율</th><th data-field="diff_pp">차이</th></tr></thead>
+            <tbody data-draw="cmpRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="decomp" data-page hidden>
+      <div class="ga-pagehead"><div class="sec">하락분 분석</div><h2>유저 비중만 바꿔 계산한 전환율은 <span data-draw="hMix" data-source="decompLive" data-field="mix_adjusted_rate" data-row="0">—</span>였다</h2></div>
+      <div class="ga-card" id="waterfall" data-embeddable>
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:flex-start">
+          <div>
+            <h2>전체 전환율 차이 나누기</h2>
+            <p class="ga-desc">전체 차이를 구성 변화분(신규·기존 비중이 바뀐 몫)과 집단 내 변화분(각 집단 안에서 전환율이 바뀐 몫)으로 나눈다.</p>
+          </div>
+          <div class="ga-seg" role="group" aria-label="계산 순서">
+            <button data-order="comp" class="on">비중 먼저 바꾸기</button><button data-order="within">전환율 먼저 바꾸기</button>
+          </div>
+        </div>
+        <div class="ga-formula" data-draw="formula" data-source="decompLive"></div>
+        <div class="ga-chart" style="min-height:300px" data-draw="waterfallChart" data-source="decompLive periods"></div>
+      </div>
+      <div class="ga-grid2" style="margin-top:16px">
+        <div class="ga-card" id="order-note">
+          <h2>읽는 법</h2>
+          <div class="ga-note" style="margin-top:12px">
+            <p style="margin:0">신규 유저 비중은 <b data-draw="dShareB" data-source="periods" data-field="before_active_share" data-where="group=new">—</b>에서 <b data-draw="dShareA" data-source="periods" data-field="after_active_share" data-where="group=new">—</b>로 바뀌었다. 전 기간의 집단별 전환율을 고정하고 후 기간 비중을 적용한 비교값은 <b data-draw="dMix" data-source="decompLive" data-field="mix_adjusted_rate" data-row="0">—</b>다.</p>
+            <p><b>구성 변화분</b>: 전 기간 실제 전환율과 유저 비중만 바꿔 계산한 전환율의 차이.</p>
+            <p><b>집단 내 변화분</b>: 유저 비중만 바꿔 계산한 전환율과 후 기간의 실제 전환율의 차이.</p>
+            <p>‘전환율 먼저 바꾸기’를 누르면 비중은 그대로 두고 집단별 전환율만 먼저 바꾼다. 합계는 같지만 두 몫의 크기가 달라진다.</p>
+            <p><b>업데이트가 하락을 일으켰는지는 이 비교로 판단할 수 없다.</b></p>
+          </div>
+        </div>
+        <div class="ga-card" id="order-compare" data-embeddable>
+          <h2>두 순서 비교</h2>
+          <ul class="ga-list" data-draw="orderList" data-source="decompLive"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="ai" data-page hidden>
+      <div class="ga-pagehead"><div class="sec">AI 해석 검증</div><h2>집계표만으로는 새로 포함된 유저의 결제 성향을 알 수 없었다</h2></div>
+      <div class="ga-grid2">
+        <div class="ga-card" id="ai-gemini" data-embeddable>
+          <span class="ga-pill p">Gemini 응답 요약 · 가설</span>
+          <div class="ga-note" style="margin-top:14px">후 기간에 기존 집단에 새로 포함된 유저의 결제 성향이 낮았을 가능성을 <span class="ga-quote">“강하게 시사한다”</span>고 해석했다.</div>
+          <p class="ga-desc" style="margin-top:12px">분석 코드가 만든 집계 요약을 Gemini 웹 채팅에 직접 입력해 받은 응답이다.</p>
+        </div>
+        <div class="ga-card" id="ai-judge" data-embeddable>
+          <span class="ga-pill">원표 대조와 내 판단</span>
+          <div class="ga-note" style="margin-top:14px"><b data-source="cmp" data-field="after_active_users" data-where="group=existing" data-draw="aiAfter">—</b>명에서 <b data-source="cmp" data-field="before_active_users" data-where="group=existing" data-draw="aiBefore">—</b>명을 빼면 <b data-source="aiNet" data-draw="aiNet">—</b>명 <b>순증가</b>다. 이 합계로는 새로 포함된 인원과 그들의 결제 전환율을 알 수 없었다. 그래서 이 해석을 <b>추가 확인이 필요한 가설</b>로 남겼다.</div>
+          <p class="ga-desc" style="margin-top:12px">이 카드는 기본 비교 기간의 분석 스크립트 결과 기준이다.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="next" data-page hidden>
+      <div class="ga-pagehead"><div class="sec">다음 검증 <span class="ga-pill g" style="margin-left:6px">검증 계획 · 아직 미실행</span></div><h2>후 기간에 새로 포함된 기존 유저의 결제 전환율은 어땠을까?</h2></div>
+      <div class="ga-card" id="next-plan" data-embeddable>
+        <ol class="ga-steps">
+          <li><b>확인할 것</b><br>전후 유저 ID를 대조해 두 기간 모두 기존 집단에서 접속한 유저와 후 기간에 기존 집단에 새로 포함된 유저를 구분한다. 두 기간 공통 집단은 전후 전환율을, 두 집단은 후 기간 전환율을 비교한다.</li>
+          <li><b>결과에 따른 판단</b><br>두 기간 공통 집단에서도 전환율이 하락했다면, 결제를 시도한 유저 비율과 시도한 유저 중 결제에 성공한 비율을 각각 확인한다. 후 기간에 새로 포함된 집단의 전환율이 특히 낮다면, 그 집단을 나눠 어떤 유저부터 살펴볼지 정한다.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="data" data-page hidden>
+      <div class="ga-pagehead"><div class="sec">분석 방법</div><h2>비교 기준</h2></div>
+      <div class="ga-card" id="criteria" data-embeddable style="margin-bottom:16px">
+        <div class="ga-def">
+          <div class="k">비교 기간</div><div class="v"><p>업데이트 전 11.16–11.22 / 후 11.23–11.29 (KST)</p><p>두 기간 모두 월요일부터 일요일까지 7일.</p></div>
+          <div class="k">결제 전환율</div><div class="v"><p>분자 | 같은 기간에 접속한 유저 중 결제에 한 번 이상 성공한 유저 수</p><p>분모 | 같은 기간에 접속한 전체 유저 수</p><p>분자와 분모에서 각각 한 유저를 한 번만 센다.</p></div>
+          <div class="k">신규·기존 유저</div><div class="v"><p>신규 유저 | 해당 기간에 가입한 활성 유저</p><p>기존 유저 | 해당 기간 시작 전에 가입한 활성 유저</p></div>
+          <div class="k">데이터</div><div class="v"><p>약 5,000명 규모를 목표로 가입·접속·결제 규칙을 정하고, 생성된 6주치 로그를 분석했다.</p><p>합성 데이터 6주분 · 가입자 <b data-draw="sUsers2" data-source="scaleLive" data-field="value" data-where="item=users">—</b>명 · 세션 <b data-draw="sSessions2" data-source="scaleLive" data-field="value" data-where="item=sessions">—</b>건 · 결제 시도 <b data-draw="sPay2" data-source="scaleLive" data-field="value" data-where="item=payment_attempts">—</b>건(성공·실패 포함)</p></div>
+        </div>
+      </div>
+      <div class="ga-grid2">
+        <div class="ga-card" id="verify-live" data-embeddable>
+          <h2>브라우저 계산 = 분석 스크립트 결과?</h2>
+          <p class="ga-desc">기본 비교 기간일 때, 이 화면이 원본 CSV에서 직접 계산한 값을 분석 스크립트(Python) 결과과 항목별로 맞춰 본다.</p>
+          <div class="ga-check" data-draw="liveCheck" data-source="liveMatch"></div>
+        </div>
+        <div class="ga-card" id="verify-sql" data-embeddable>
+          <h2>같은 CSV를 SQL로 다시 집계</h2>
+          <p class="ga-desc">분석 스크립트(Pandas) 결과를 별도로 작성한 SQL 결과와 대조했다. 재실행 결과 파일도 동일했다.</p>
+          <div class="ga-check"><div class="ic">✓</div><div><div class="big"><span data-draw="sqlMatch" data-source="sqlstat" data-field="matched" data-row="0">—</span> / <span data-draw="sqlTotal" data-source="sqlstat" data-field="items" data-row="0">—</span></div><div class="ga-desc">항목 일치</div></div></div>
+          <details><summary>항목별 대조 보기</summary>
+            <div class="ga-tw"><table data-source="sqlcheck" data-row-key="item"><thead><tr><th>항목</th><th data-field="pandas">Pandas</th><th data-field="sql">SQL</th><th data-field="match">일치</th></tr></thead><tbody data-draw="sqlRows"></tbody></table></div>
+          </details>
+        </div>
+      </div>
+      <div class="ga-card" id="appendix" style="margin-top:16px" data-embeddable>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><h2>부록 · 가입 · 접속 · 결제 로그는 어떻게 만들었나?</h2></div>
+        <div class="ga-tw">
+          <table class="ga-rules">
+            <thead><tr><th>항목</th><th style="text-align:left">정한 규칙</th><th>생성 결과</th></tr></thead>
+            <tbody>
+              <tr><td>가입</td><td style="text-align:left;white-space:normal">일일 가입 기준을 업데이트 전 100명, 후 200명으로 두고 일일 변동 ±10%를 적용.</td><td><span data-draw="sUsers" data-source="scaleLive" data-field="value" data-where="item=users">—</span>명</td></tr>
+              <tr><td>접속</td><td style="text-align:left;white-space:normal">가입일에는 최소 1회 접속. 이후에는 가입 경과일에 따라 접속 확률을 다르게 적용하고, 일일 이탈 확률은 1.2%로 고정했다.</td><td><span data-draw="sSessions" data-source="scaleLive" data-field="value" data-where="item=sessions">—</span>건</td></tr>
+              <tr><td>결제</td><td style="text-align:left;white-space:normal">접속한 날에 결제 시도 확률을 적용하고, 실패와 재시도도 기록. 업데이트 후에는 업데이트 전 가입자의 결제 시도 확률에 0.83을 곱했다.</td><td><span data-draw="sPay" data-source="scaleLive" data-field="value" data-where="item=payment_attempts">—</span>건<div class="ga-desc">성공 <span data-draw="sPayOk" data-source="scaleLive" data-field="value" data-where="item=payment_success">—</span> · 실패 <span data-draw="sPayFail" data-source="scaleLive" data-field="value" data-where="item=payment_failed">—</span></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="ga-desc" style="margin-top:12px">비교 기간보다 앞선 가입 기록을 포함해 첫 비교 주에도 기존 유저가 있도록 설계했다. 일별 변동을 적용하기 전 가입자 수는 4,900명(35일 × 100명 + 7일 × 200명)이다.</p>
+      </div>
+    </section>
+
+    <p class="ga-foot">모든 수치는 가상의 게임을 가정해 만든 합성 데이터에서 나왔다. 두 기간의 차이는 관찰 결과이며, 업데이트의 효과를 뜻하지 않는다.</p>
+  </main>
+</div>
+
+<script>
+(function () {
+  const DEF = { bs: '2026-11-16', be: '2026-11-22', as: '2026-11-23', ae: '2026-11-29' };
+  const PRE = { bs: '2026-11-09', be: '2026-11-15', as: '2026-11-16', ae: '2026-11-22' };
+  const G = { new: '신규 유저', existing: '기존 유저', total: '전체' };
+  const P = () => Object.assign({}, DEF, { group: 'total', order: 'comp' }, dash.params());
+  const isDef = (p) => p.bs === DEF.bs && p.be === DEF.be && p.as === DEF.as && p.ae === DEF.ae;
+  const fmt = {
+    pct: (v, d = 2) => (v == null || isNaN(v) ? '—' : (v * 100).toFixed(d) + '%'),
+    pp: (v) => (v == null || isNaN(v) ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(2) + '%p'),
+    int: (v) => (v == null || isNaN(v) ? '—' : d3.format(',')(v)),
+    sint: (v) => (v == null || isNaN(v) ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + d3.format(',')(Math.abs(v))),
+    md: (s) => (s ? +s.slice(5, 7) + '/' + +s.slice(8, 10) : ''),
+  };
+  window.ga = { DEF, PRE, G, P, isDef, fmt };
+
+  // 원본 CSV에서 기간별 집단 전환율 계산 (분석 스크립트 period_conversion.py와 같은 정의)
+  function summarize(users, sessions, payments, s, e) {
+    const signup = new Map();
+    for (const u of users) signup.set(u.user_id, String(u.signup_time).slice(0, 10));
+    const active = new Set();
+    for (const r of sessions) { const d = String(r.session_start).slice(0, 10); if (d >= s && d <= e) active.add(r.user_id); }
+    const paid = new Set();
+    for (const p of payments) { if (p.status !== 'success') continue; const d = String(p.payment_time).slice(0, 10); if (d >= s && d <= e && active.has(p.user_id)) paid.add(p.user_id); }
+    const c = { new: [0, 0], existing: [0, 0] };
+    for (const id of active) { const g = (signup.get(id) || '') >= s ? 'new' : 'existing'; c[g][0] += 1; if (paid.has(id)) c[g][1] += 1; }
+    const tot = [c.new[0] + c.existing[0], c.new[1] + c.existing[1]];
+    const out = {};
+    for (const [g, [a, pz]] of Object.entries({ new: c.new, existing: c.existing, total: tot })) out[g] = { active: a, payers: pz, rate: a ? pz / a : null, share: tot[0] ? a / tot[0] : null };
+    return out;
+  }
+
+  dash.calc('periods', {
+    title: '선택한 기간의 집단별 전환율',
+    description: '원본 합성 CSV(유저·세션·결제)에서 선택한 전·후 기간의 신규·기존·전체 결제자, 활성 유저, 전환율, 비중, 차이(%p)를 계산한다.',
+    inputs: ['users', 'sessions', 'payments'],
+    fn: (users, sessions, payments) => {
+      if (!users.length || !sessions.length) return [];
+      const p = ga.P();
+      const b = summarize(users, sessions, payments, p.bs, p.be), a = summarize(users, sessions, payments, p.as, p.ae);
+      return ['new', 'existing', 'total'].map((g) => ({
+        group: g,
+        before_payers: b[g].payers, before_active_users: b[g].active, before_conversion_rate: b[g].rate, before_active_share: b[g].share,
+        after_payers: a[g].payers, after_active_users: a[g].active, after_conversion_rate: a[g].rate, after_active_share: a[g].share,
+        diff_pp: a[g].rate == null || b[g].rate == null ? null : (a[g].rate - b[g].rate) * 100,
+      }));
+    },
+  });
+
+  dash.calc('decompLive', {
+    title: '전체 차이 분해 (두 계산 순서)',
+    description: '구성 변화 먼저: 구성 조정값 = Σ 후 비중 × 전 전환율. 집단 내 변화 먼저: 기준값 = Σ 전 비중 × 후 전환율. 각 몫은 %p.',
+    inputs: ['periods'],
+    fn: (periods) => {
+      const n = periods.find((r) => r.group === 'new'), x = periods.find((r) => r.group === 'existing'), t = periods.find((r) => r.group === 'total');
+      if (!n || !x || !t || t.before_conversion_rate == null || t.after_conversion_rate == null) return [];
+      const r = (v) => (v == null ? 0 : v);
+      const mix = n.after_active_share * r(n.before_conversion_rate) + x.after_active_share * r(x.before_conversion_rate);
+      const alt = n.before_active_share * r(n.after_conversion_rate) + x.before_active_share * r(x.after_conversion_rate);
+      const B = t.before_conversion_rate, A = t.after_conversion_rate;
+      return [{
+        before_rate: B, after_rate: A, total_diff_pp: (A - B) * 100,
+        mix_adjusted_rate: mix, composition_effect_pp: (mix - B) * 100, within_group_effect_pp: (A - mix) * 100,
+        alt_reference_rate: alt, alt_within_group_effect_pp: (alt - B) * 100, alt_composition_effect_pp: (A - alt) * 100,
+      }];
+    },
+  });
+
+  dash.calc('liveMatch', {
+    title: '브라우저 계산과 분석 스크립트 결과 대조',
+    description: '기본 비교 기간일 때만, 화면 계산값(periods, decompLive)과 conversion_comparison.csv·decomposition.csv의 값을 항목별로 비교한다 (차이 1e-9 이하면 일치).',
+    inputs: ['periods', 'decompLive', 'cmp', 'decomp'],
+    fn: (periods, live, cmp, decomp) => {
+      if (!ga.isDef(ga.P())) return [{ applicable: false, matched: 0, items: 0 }];
+      if (!periods.length || !cmp.length || !live.length || !decomp.length) return [];
+      const fields = ['before_payers', 'before_active_users', 'before_conversion_rate', 'before_active_share', 'after_payers', 'after_active_users', 'after_conversion_rate', 'after_active_share', 'diff_pp'];
+      let items = 0, matched = 0;
+      for (const row of cmp) {
+        const mine = periods.find((r) => r.group === row.group);
+        for (const f of fields) { items += 1; if (mine && Math.abs(+row[f] - mine[f]) < 1e-9) matched += 1; }
+      }
+      for (const f of ['mix_adjusted_rate', 'total_diff_pp', 'composition_effect_pp', 'within_group_effect_pp']) { items += 1; if (Math.abs(+decomp[0][f] - live[0][f]) < 1e-9) matched += 1; }
+      return [{ applicable: true, matched, items }];
+    },
+  });
+
+  dash.calc('aiNet', {
+    title: '기존 활성 유저 순증가 (기본 기간)',
+    description: 'conversion_comparison.csv의 기존 집단: 후 활성 유저 − 전 활성 유저',
+    inputs: ['cmp'],
+    fn: (cmp) => { const e = cmp.find((r) => r.group === 'existing'); return e ? +e.after_active_users - +e.before_active_users : null; },
+  });
+
+  dash.calc('sqlstat', {
+    title: 'SQL 검산 일치 항목 수',
+    description: 'sql_check.csv에서 match가 True인 항목 수와 전체 항목 수',
+    inputs: ['sqlcheck'],
+    fn: (rows) => [{ matched: rows.filter((r) => String(r.match) === 'True').length, items: rows.length }],
+  });
+
+  dash.calc('scaleLive', {
+    title: '합성 데이터 규모',
+    description: '원본 CSV의 가입자 수, 세션 수, 결제 시도·성공·실패 건수',
+    inputs: ['users', 'sessions', 'payments'],
+    fn: (users, sessions, payments) => [
+      { item: 'users', value: users.length }, { item: 'sessions', value: sessions.length }, { item: 'payment_attempts', value: payments.length },
+      { item: 'payment_success', value: payments.filter((p) => p.status === 'success').length }, { item: 'payment_failed', value: payments.filter((p) => p.status === 'failed').length },
+    ],
+  });
+})();
+</script>
+
+<script>
+(function () {
+  // 사이드바 화면 전환
+  function show(id) {
+    document.querySelectorAll('[data-page]').forEach((s) => { s.hidden = s.id !== id; });
+    document.querySelectorAll('.ga-nav').forEach((b) => { b.classList.toggle('on', b.dataset.nav === id); b.setAttribute('aria-current', b.dataset.nav === id ? 'page' : 'false'); });
+    dash.setLink(id);
+  }
+  document.querySelectorAll('.ga-nav').forEach((b) => b.addEventListener('click', () => { show(b.dataset.nav); window.scrollTo({ top: 0 }); }));
+  const h = (location.hash || '').slice(1);
+  if (['overview', 'decomp', 'ai', 'next', 'data'].includes(h)) show(h);
+  window.addEventListener('beforeprint', () => document.querySelectorAll('[data-page]').forEach((s) => { s.hidden = false; }));
+  window.addEventListener('afterprint', () => show((document.querySelector('.ga-nav.on') || {}).dataset?.nav || 'overview'));
+
+  // 필터
+  const setP = (o) => dash.setParams(o);
+  document.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', () => setP(b.dataset.preset === 'pre' ? ga.PRE : ga.DEF)));
+  document.querySelectorAll('[data-group]').forEach((b) => b.addEventListener('click', () => setP({ group: b.dataset.group })));
+  document.querySelectorAll('[data-order]').forEach((b) => b.addEventListener('click', () => setP({ order: b.dataset.order })));
+  document.querySelectorAll('#reset').forEach((b) => b.addEventListener('click', () => dash.resetParams()));
+  document.querySelectorAll('input[data-p]').forEach((el) => el.addEventListener('change', () => {
+    if (!(el.value && el.validity.valid)) return;
+    const p = ga.P(), k = el.dataset.p, next = Object.assign({}, p, { [k]: el.value });
+    const bad = next.bs > next.be || next.as > next.ae;
+    document.querySelectorAll('#warn-range').forEach((w) => { w.hidden = !bad; });
+    if (!bad) setP({ [k]: el.value });
+  }));
+  document.querySelectorAll('input[data-p]').forEach((el) => el.addEventListener('blur', () => { el.value = ga.P()[el.dataset.p]; }));
+
+  dash.onData(() => {
+    const p = ga.P();
+    document.querySelectorAll('input[data-p]').forEach((el) => { if (document.activeElement !== el) el.value = p[el.dataset.p]; });
+    const pre = ['bs', 'be', 'as', 'ae'].every((k) => p[k] === ga.PRE[k]);
+    document.querySelectorAll('[data-preset]').forEach((b) => b.classList.toggle('on', b.dataset.preset === 'pre' ? pre : ga.isDef(p)));
+    document.querySelectorAll('[data-group]').forEach((b) => b.classList.toggle('on', b.dataset.group === p.group));
+    document.querySelectorAll('[data-order]').forEach((b) => b.classList.toggle('on', b.dataset.order === p.order));
+    document.querySelectorAll('#warn-custom').forEach((w) => { w.hidden = ga.isDef(p); });
+    document.querySelectorAll('.only-def').forEach((e) => { e.hidden = !ga.isDef(p); });
+    document.querySelectorAll('.only-custom').forEach((e) => { e.hidden = ga.isDef(p); });
+  });
+})();
+</script>
+
+<script>
+(function () {
+  const { fmt, G } = ga;
+  const rowOf = (g) => { const r = dash.data('periods'); return r.status === 'ok' ? r.data.find((x) => x.group === g) : null; };
+  const status = (id) => dash.data(id).status;
+  function mark(el, field, g, text, cls) {
+    const s = document.createElement('span');
+    s.dataset.source = 'periods'; s.dataset.field = field; s.dataset.where = 'group=' + g;
+    s.textContent = text; if (cls) s.className = cls;
+    el.appendChild(s); return s;
+  }
+  const txt = (el, t) => el.appendChild(document.createTextNode(t));
+  function dashOr(el, id) { el.replaceChildren(); el.textContent = status(id) === 'error' ? '불러오기 실패' : '—'; }
+
+  dash.draw('gname', (el) => { el.textContent = G[ga.P().group] || '전체'; });
+  dash.draw('lblBefore', (el) => { const p = ga.P(); el.textContent = `(${fmt.md(p.bs)}~${fmt.md(p.be)})`; });
+  dash.draw('lblAfter', (el) => { const p = ga.P(); el.textContent = `(${fmt.md(p.as)}~${fmt.md(p.ae)})`; });
+
+  dash.draw('kRate', (el) => { const g = ga.P().group, r = rowOf(g); if (!r) return dashOr(el, 'periods'); el.replaceChildren(); mark(el, 'after_conversion_rate', g, fmt.pct(r.after_conversion_rate)); });
+  dash.draw('kRateChg', (el) => {
+    const g = ga.P().group, r = rowOf(g); if (!r) return dashOr(el, 'periods'); el.replaceChildren();
+    mark(el, 'diff_pp', g, fmt.pp(r.diff_pp), r.diff_pp < 0 ? 'ga-down' : 'ga-up'); txt(el, ' · 전 기간 '); mark(el, 'before_conversion_rate', g, fmt.pct(r.before_conversion_rate));
+  });
+  dash.draw('kPayers', (el) => { const g = ga.P().group, r = rowOf(g); if (!r) return dashOr(el, 'periods'); el.replaceChildren(); mark(el, 'after_payers', g, fmt.int(r.after_payers)); txt(el, '명'); });
+  dash.draw('kPayersChg', (el) => {
+    const g = ga.P().group, r = rowOf(g); if (!r) return dashOr(el, 'periods'); el.replaceChildren();
+    const d = r.after_payers - r.before_payers; const s = document.createElement('span'); s.className = d < 0 ? 'ga-down' : 'ga-up'; s.textContent = fmt.sint(d) + '명'; el.appendChild(s);
+    txt(el, ' · 전 기간 '); mark(el, 'before_payers', g, fmt.int(r.before_payers)); txt(el, '명');
+  });
+  dash.draw('kActive', (el) => { const g = ga.P().group, r = rowOf(g); if (!r) return dashOr(el, 'periods'); el.replaceChildren(); mark(el, 'after_active_users', g, fmt.int(r.after_active_users)); txt(el, '명'); });
+  dash.draw('kActiveChg', (el) => {
+    const g = ga.P().group, r = rowOf(g); if (!r) return dashOr(el, 'periods'); el.replaceChildren();
+    txt(el, fmt.sint(r.after_active_users - r.before_active_users) + '명 · 전 기간 '); mark(el, 'before_active_users', g, fmt.int(r.before_active_users)); txt(el, '명');
+  });
+  dash.draw('kShare', (el) => { const r = rowOf('new'); if (!r) return dashOr(el, 'periods'); el.replaceChildren(); mark(el, 'after_active_share', 'new', fmt.pct(r.after_active_share, 1)); });
+  dash.draw('kShareChg', (el) => { const r = rowOf('new'); if (!r) return dashOr(el, 'periods'); el.replaceChildren(); txt(el, '전 기간 '); mark(el, 'before_active_share', 'new', fmt.pct(r.before_active_share, 1)); });
+
+  const one = (name, id, get) => dash.draw(name, (el) => { const r = dash.data(id); const v = r.status === 'ok' ? get(r.data) : null; el.textContent = v == null ? (r.status === 'error' ? '불러오기 실패' : '—') : v; });
+  one('aiAfter', 'cmp', (d) => { const e = d.find((x) => x.group === 'existing'); return e && fmt.int(+e.after_active_users); });
+  one('aiBefore', 'cmp', (d) => { const e = d.find((x) => x.group === 'existing'); return e && fmt.int(+e.before_active_users); });
+  one('aiNet', 'aiNet', (d) => (d == null ? null : fmt.int(d)));
+  one('sqlMatch', 'sqlstat', (d) => d[0] && fmt.int(d[0].matched));
+  one('sqlTotal', 'sqlstat', (d) => d[0] && fmt.int(d[0].items));
+  one('hMix', 'decompLive', (d) => d[0] && fmt.pct(d[0].mix_adjusted_rate));
+  one('dMix', 'decompLive', (d) => d[0] && fmt.pct(d[0].mix_adjusted_rate));
+  one('dShareB', 'periods', (d) => { const n = d.find((x) => x.group === 'new'); return n && fmt.pct(n.before_active_share, 1); });
+  one('dShareA', 'periods', (d) => { const n = d.find((x) => x.group === 'new'); return n && fmt.pct(n.after_active_share, 1); });
+  [['sUsers', 'users'], ['sSessions', 'sessions'], ['sPay', 'payment_attempts'], ['sPayOk', 'payment_success'], ['sPayFail', 'payment_failed'], ['sUsers2', 'users'], ['sSessions2', 'sessions'], ['sPay2', 'payment_attempts']].forEach(([n, k]) =>
+    one(n, 'scaleLive', (d) => { const r = d.find((x) => x.item === k); return r && fmt.int(r.value); }));
+})();
+</script>
+
+<script>
+(function () {
+  const { fmt, G } = ga;
+  const PUR = 'var(--ga-pur)', PURL = 'var(--ga-pur-l)', ORG = 'var(--ga-org)';
+  function fail(el, id) { el.replaceChildren(); const p = document.createElement('p'); p.className = 'ga-desc'; const s = dash.data(id).status; p.textContent = s === 'error' ? '데이터를 불러오지 못했다.' : s === 'loading' ? '원본 합성 데이터를 불러와 계산하는 중…' : '—'; el.appendChild(p); }
+  function tip(el) {
+    const t = document.createElement('div'); t.className = 'ga-tip'; t.hidden = true; el.appendChild(t);
+    return {
+      show(ev, lines) {
+        t.replaceChildren(...lines.map((l, i) => { const d = document.createElement('div'); d.textContent = l; if (i === 0) d.style.fontWeight = '600'; return d; }));
+        t.hidden = false; const b = el.getBoundingClientRect();
+        let x = ev.clientX - b.left + 14, y = ev.clientY - b.top - 12;
+        if (x + t.offsetWidth > b.width) x = ev.clientX - b.left - t.offsetWidth - 14;
+        t.style.left = Math.max(0, x) + 'px'; t.style.top = Math.max(0, y) + 'px';
+      },
+      hide() { t.hidden = true; },
+    };
+  }
+  const roundTop = (x, y0, y1, w) => { const r = Math.max(0, Math.min(6, w / 2, y0 - y1)); return `M${x},${y0}V${y1 + r}Q${x},${y1} ${x + r},${y1}H${x + w - r}Q${x + w},${y1} ${x + w},${y1 + r}V${y0}Z`; };
+
+  dash.draw('ratesChart', (el) => {
+    const r = dash.data('periods'); if (r.status !== 'ok' || !r.data.length) return fail(el, 'periods');
+    el.replaceChildren();
+    const sel = ga.P().group, rows = ['new', 'existing', 'total'].map((g) => r.data.find((x) => x.group === g));
+    const W = el.clientWidth || 600, H = 250, m = { t: 24, r: 6, b: 28, l: 6 };
+    const x0 = d3.scaleBand().domain(rows.map((d) => d.group)).range([m.l, W - m.r]).paddingInner(0.3).paddingOuter(0.12);
+    const x1 = d3.scaleBand().domain(['before', 'after']).range([0, x0.bandwidth()]).padding(0.1);
+    const max = d3.max(rows, (d) => Math.max(d.before_conversion_rate || 0, d.after_conversion_rate || 0)) || 0.01;
+    const y = d3.scaleLinear().domain([0, max * 1.15]).range([H - m.b, m.t]);
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img')
+      .attr('aria-label', '집단별 결제 전환율: ' + rows.map((d) => `${G[d.group]} ${fmt.pct(d.before_conversion_rate)}에서 ${fmt.pct(d.after_conversion_rate)}`).join(', '));
+    y.ticks(4).forEach((v) => { svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(v)).attr('y2', y(v)).style('stroke', 'var(--cds-chart-grid)').style('stroke-dasharray', v ? '2 4' : null); });
+    const bars = []; rows.forEach((d) => ['before', 'after'].forEach((p) => bars.push({ d, p, v: d[p + '_conversion_rate'] || 0 })));
+    const bw = Math.min(x1.bandwidth(), 48), bx = (b) => x0(b.d.group) + x1(b.p) + (x1.bandwidth() - bw) / 2;
+    const tt = tip(el);
+    const g = svg.selectAll('g.b').data(bars).join('g').attr('class', 'b').style('opacity', (b) => (sel === 'total' || b.d.group === sel ? 1 : 0.35)).style('cursor', 'pointer');
+    g.append('path').attr('d', (b) => roundTop(bx(b), y(0), y(b.v), bw)).style('fill', (b) => (b.p === 'before' ? PURL : PUR));
+    g.append('text').attr('class', 'v').attr('text-anchor', 'middle').attr('x', (b) => bx(b) + bw / 2).attr('y', (b) => y(b.v) - 7).text((b) => fmt.pct(b.v));
+    g.append('rect').attr('x', (b) => x0(b.d.group) + x1(b.p)).attr('width', x1.bandwidth()).attr('y', m.t).attr('height', H - m.b - m.t).style('fill', 'transparent')
+      .on('pointermove', (ev, b) => tt.show(ev, [`${G[b.d.group]} · ${b.p === 'before' ? '전 기간' : '후 기간'}`, `전환율 ${fmt.pct(b.v)}`, `결제자 ${fmt.int(b.d[b.p + '_payers'])}명 / 활성 ${fmt.int(b.d[b.p + '_active_users'])}명`]))
+      .on('pointerleave', () => tt.hide())
+      .on('click', (ev, b) => dash.setParams({ group: b.d.group }));
+    svg.selectAll('text.xl').data(rows).join('text').attr('class', 'xl').attr('text-anchor', 'middle').attr('x', (d) => x0(d.group) + x0.bandwidth() / 2).attr('y', H - 7)
+      .style('font-weight', (d) => (d.group === sel ? 600 : 400)).text((d) => `${G[d.group]}  ${fmt.pp(d.diff_pp)}`);
+  });
+
+  dash.draw('ringChart', (el) => {
+    const r = dash.data('periods'); if (r.status !== 'ok' || !r.data.length) return fail(el, 'periods');
+    el.replaceChildren();
+    const n = r.data.find((x) => x.group === 'new');
+    const S = Math.min(200, el.clientWidth || 200), c = S / 2;
+    const svg = d3.select(el).append('svg').attr('width', S).attr('height', S).attr('role', 'img')
+      .attr('aria-label', `활성 유저 중 신규 비중: 전 기간 ${fmt.pct(n.before_active_share, 1)}, 후 기간 ${fmt.pct(n.after_active_share, 1)}`);
+    const tt = tip(el);
+    const rings = [{ k: '후 기간', v: n.after_active_share || 0, r0: c - 14, col: ORG, u: n.after_active_users }, { k: '전 기간', v: n.before_active_share || 0, r0: c - 36, col: 'color-mix(in srgb, var(--ga-org) 45%, transparent)', u: n.before_active_users }];
+    rings.forEach((q) => {
+      const arc = d3.arc().innerRadius(q.r0 - 10).outerRadius(q.r0).cornerRadius(5);
+      const gg = svg.append('g').attr('transform', `translate(${c},${c})`);
+      gg.append('path').attr('d', arc({ startAngle: 0, endAngle: 2 * Math.PI })).style('fill', 'color-mix(in srgb, var(--ga-pur) 14%, transparent)');
+      gg.append('path').attr('d', arc({ startAngle: 0, endAngle: 2 * Math.PI * q.v })).style('fill', q.col)
+        .on('pointermove', (ev) => tt.show(ev, [`${q.k} 신규`, `비중 ${fmt.pct(q.v, 1)}`, `활성 ${fmt.int(q.u)}명`])).on('pointerleave', () => tt.hide());
+    });
+    svg.append('text').attr('class', 'v').attr('text-anchor', 'middle').attr('x', c).attr('y', c + 2).style('font-size', '22px').text(fmt.pct(n.after_active_share, 1));
+    svg.append('text').attr('text-anchor', 'middle').attr('x', c).attr('y', c + 20).text('후 기간 신규 비중');
+  });
+
+  dash.draw('mixList', (ul) => {
+    const r = dash.data('periods'); ul.replaceChildren(); if (r.status !== 'ok' || !r.data.length) return;
+    const n = r.data.find((x) => x.group === 'new'), e = r.data.find((x) => x.group === 'existing');
+    [['신규', '기간 내 가입', ORG, n], ['기존', '기간 시작 전 가입', PUR, e]].forEach(([k, s, col, d]) => {
+      const li = document.createElement('li');
+      const a = document.createElement('span'); a.className = 'k'; const i = document.createElement('i'); i.style.background = col; a.append(i);
+      const t = document.createElement('span'); t.textContent = k + ' '; const ss = document.createElement('span'); ss.className = 's'; ss.textContent = s; t.append(ss); a.append(t);
+      const b = document.createElement('b'); b.textContent = `${fmt.pct(d.before_active_share, 1)} → ${fmt.pct(d.after_active_share, 1)}`;
+      li.append(a, b); ul.append(li);
+    });
+  });
+
+  dash.draw('cmpRows', (tb) => {
+    const r = dash.data('periods'); tb.replaceChildren();
+    if (r.status !== 'ok' || !r.data.length) { const td = tb.insertRow().insertCell(); td.colSpan = 8; td.className = 'ga-desc'; td.textContent = r.status === 'error' ? '데이터를 불러오지 못했다.' : '계산 중…'; return; }
+    const sel = ga.P().group;
+    ['new', 'existing', 'total'].forEach((g) => {
+      const d = r.data.find((x) => x.group === g), tr = tb.insertRow(); tr.dataset.key = g; if (g === sel) tr.className = 'sel';
+      tr.addEventListener('click', () => dash.setParams({ group: g }));
+      [G[g], fmt.int(d.before_payers), fmt.int(d.before_active_users), fmt.pct(d.before_conversion_rate), fmt.int(d.after_payers), fmt.int(d.after_active_users), fmt.pct(d.after_conversion_rate), fmt.pp(d.diff_pp)]
+        .forEach((c, i) => { const td = tr.insertCell(); td.textContent = c; if (i === 0) td.style.fontWeight = '600'; if (i === 7) td.className = d.diff_pp < 0 ? 'ga-down' : 'ga-up'; });
+    });
+  });
+
+  function steps(d, order) {
+    if (order === 'within') return [
+      { lab: '전 기간', a: 0, b: d.before_rate, k: 'total', f: 'before_rate' },
+      { lab: '집단 내 변화분', a: d.before_rate, b: d.alt_reference_rate, k: 'delta', f: 'alt_within_group_effect_pp' },
+      { lab: '전환율만 바꾼 값', a: 0, b: d.alt_reference_rate, k: 'ref', f: 'alt_reference_rate' },
+      { lab: '구성 변화분', a: d.alt_reference_rate, b: d.after_rate, k: 'delta', f: 'alt_composition_effect_pp' },
+      { lab: '후 기간', a: 0, b: d.after_rate, k: 'total', f: 'after_rate' },
+    ];
+    return [
+      { lab: '전 기간', a: 0, b: d.before_rate, k: 'total', f: 'before_rate' },
+      { lab: '구성 변화분', a: d.before_rate, b: d.mix_adjusted_rate, k: 'delta', f: 'composition_effect_pp' },
+      { lab: '비중만 바꾼 값', a: 0, b: d.mix_adjusted_rate, k: 'ref', f: 'mix_adjusted_rate' },
+      { lab: '집단 내 변화분', a: d.mix_adjusted_rate, b: d.after_rate, k: 'delta', f: 'within_group_effect_pp' },
+      { lab: '후 기간', a: 0, b: d.after_rate, k: 'total', f: 'after_rate' },
+    ];
+  }
+  const sval = (s, d) => (s.k === 'delta' ? fmt.pp(d[s.f]) : fmt.pct(d[s.f]));
+
+  dash.draw('formula', (el) => {
+    const r = dash.data('decompLive'); el.replaceChildren(); if (r.status !== 'ok' || !r.data.length) return;
+    const d = r.data[0], st = steps(d, ga.P().order);
+    const term = (label, f, v) => { const s = document.createElement('span'); s.className = 't'; s.append(label + ' '); const b = document.createElement('b'); b.dataset.source = 'decompLive'; b.dataset.field = f; b.dataset.row = '0'; b.textContent = v; s.append(b); return s; };
+    const op = (o) => { const s = document.createElement('span'); s.textContent = o; return s; };
+    el.append(term('전체 차이', 'total_diff_pp', fmt.pp(d.total_diff_pp)), op('='), term(st[1].lab, st[1].f, fmt.pp(d[st[1].f])), op('+'), term(st[3].lab, st[3].f, fmt.pp(d[st[3].f])));
+  });
+
+  dash.draw('waterfallChart', (el) => {
+    const r = dash.data('decompLive'); if (r.status !== 'ok' || !r.data.length) return fail(el, 'periods');
+    el.replaceChildren();
+    const d = r.data[0], st = steps(d, ga.P().order);
+    const W = el.clientWidth || 600, H = 300, narrow = W < 520, m = { t: 26, r: 6, b: narrow ? 46 : 34, l: 6 };
+    const x = d3.scaleBand().domain(st.map((s) => s.lab)).range([m.l, W - m.r]).padding(0.32);
+    const top = d3.max(st, (s) => Math.max(s.a, s.b)) || 0.01;
+    const y = d3.scaleLinear().domain([0, top * 1.12]).range([H - m.b, m.t]);
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img')
+      .attr('aria-label', `전체 전환율 ${fmt.pct(d.before_rate)}에서 ${st[1].lab} ${sval(st[1], d)}, ${st[3].lab} ${sval(st[3], d)}를 거쳐 ${fmt.pct(d.after_rate)}`);
+    y.ticks(4).forEach((v) => svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(v)).attr('y2', y(v)).style('stroke', 'var(--cds-chart-grid)').style('stroke-dasharray', v ? '2 4' : null));
+    const tt = tip(el);
+    st.forEach((s, i) => {
+      const hi = y(Math.max(s.a, s.b)), lo = s.k === 'delta' ? y(Math.min(s.a, s.b)) : y(0), bw = x.bandwidth(), cx = x(s.lab) + bw / 2;
+      const fill = s.k === 'total' ? PUR : s.k === 'ref' ? PURL : ORG;
+      svg.append('rect').attr('x', x(s.lab)).attr('y', hi).attr('width', bw).attr('height', Math.max(2, lo - hi)).attr('rx', 6).style('fill', fill);
+      svg.append('text').attr('class', 'v').attr('text-anchor', 'middle').attr('x', cx).attr('y', s.k === 'delta' ? lo + 16 : hi - 8).text(sval(s, d));
+      const lt = svg.append('text').attr('text-anchor', 'middle').attr('x', cx).attr('y', narrow ? H - 26 : H - 10);
+      const words = s.lab.split(' ');
+      if (narrow && words.length > 1) { const cut = Math.ceil(words.length / 2); lt.append('tspan').attr('x', cx).text(words.slice(0, cut).join(' ')); lt.append('tspan').attr('x', cx).attr('dy', 15).text(words.slice(cut).join(' ')); } else lt.text(s.lab);
+      if (i < st.length - 1) svg.append('line').attr('x1', x(s.lab) + bw).attr('x2', x(st[i + 1].lab)).attr('y1', y(s.b)).attr('y2', y(s.b)).style('stroke', 'var(--cds-chart-reference)').style('stroke-dasharray', '3 3');
+      svg.append('rect').attr('x', x(s.lab) - (x.step() - bw) / 2).attr('width', x.step()).attr('y', m.t).attr('height', H - m.b - m.t).style('fill', 'transparent')
+        .on('pointermove', (ev) => tt.show(ev, s.k === 'delta' ? [s.lab, `${sval(s, d)}`, `${fmt.pct(s.a)} → ${fmt.pct(s.b)}`] : [s.lab, `전환율 ${sval(s, d)}`]))
+        .on('pointerleave', () => tt.hide());
+    });
+  });
+
+  dash.draw('orderList', (ul) => {
+    const r = dash.data('decompLive'); ul.replaceChildren(); if (r.status !== 'ok' || !r.data.length) return;
+    const d = r.data[0], cur = ga.P().order;
+    [['comp', '비중 먼저 바꾸기', 'composition_effect_pp', 'within_group_effect_pp', 'mix_adjusted_rate', '비중만 바꾼 값'], ['within', '전환율 먼저 바꾸기', 'alt_composition_effect_pp', 'alt_within_group_effect_pp', 'alt_reference_rate', '전환율만 바꾼 값']].forEach(([k, lab, fc, fw, fr, rl]) => {
+      const li = document.createElement('li'); li.style.cursor = 'pointer'; li.addEventListener('click', () => dash.setParams({ order: k }));
+      const a = document.createElement('span'); a.className = 'k'; const i = document.createElement('i'); i.style.background = k === cur ? PUR : 'var(--color-border-line)'; a.append(i);
+      const t = document.createElement('span'); t.textContent = lab + ' '; const s = document.createElement('span'); s.className = 's'; s.textContent = `${rl} ${fmt.pct(d[fr])}`; t.append(s); a.append(t);
+      const b = document.createElement('b'); b.textContent = `구성 ${fmt.pp(d[fc])} · 집단 내 ${fmt.pp(d[fw])}`;
+      li.append(a, b); ul.append(li);
+    });
+  });
+
+  dash.draw('liveCheck', (el) => {
+    const r = dash.data('liveMatch'); el.replaceChildren();
+    const ic = document.createElement('div'); ic.className = 'ic'; const body = document.createElement('div'); el.append(ic, body);
+    if (r.status !== 'ok' || !r.data.length) { ic.classList.add('off'); ic.textContent = '…'; body.textContent = '계산 중'; return; }
+    const d = r.data[0];
+    if (!d.applicable) { ic.classList.add('off'); ic.textContent = '–'; body.textContent = '기본 비교 기간이 아니라 대조하지 않는다. 기본값으로 돌리면 다시 맞춰 본다.'; return; }
+    const ok = d.matched === d.items; ic.textContent = ok ? '✓' : '!'; if (!ok) ic.style.background = 'var(--color-bad)';
+    const big = document.createElement('div'); big.className = 'big'; const a = document.createElement('span'); a.dataset.source = 'liveMatch'; a.dataset.field = 'matched'; a.dataset.row = '0'; a.textContent = fmt.int(d.matched);
+    const b = document.createElement('span'); b.dataset.source = 'liveMatch'; b.dataset.field = 'items'; b.dataset.row = '0'; b.textContent = fmt.int(d.items); big.append(a, ' / ', b);
+    const s = document.createElement('div'); s.className = 'ga-desc'; s.textContent = '항목 일치 (집단별 9개 값 × 3 + 분해 4개)'; body.append(big, s);
+  });
+
+  dash.draw('sqlRows', (tb) => {
+    const r = dash.data('sqlcheck'); tb.replaceChildren(); if (r.status !== 'ok') return;
+    const f = (v) => { const n = +v; return Number.isInteger(n) ? fmt.int(n) : n.toFixed(6); };
+    r.data.forEach((d) => { const tr = tb.insertRow(); tr.dataset.key = d.item; [d.item, f(d.pandas), f(d.sql), String(d.match) === 'True' ? '일치' : '불일치'].forEach((c) => { tr.insertCell().textContent = c; }); });
+  });
+})();
+</script>
+
+</body>
+</html>
